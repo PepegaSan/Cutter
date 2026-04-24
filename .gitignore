@@ -1,0 +1,29 @@
+# Local / private
+.env
+*.local
+*_private*
+**/private/
+
+# Folders not for public repo (per project policy)
+design_kit/
+Davinci API start/
+github_kit/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+build/
+dist/
+*.egg-info/
+.venv/
+venv/
+
+# IDE
+.idea/
+.vscode/
+
+# Generated at runtime (optional — remove if you want to commit defaults)
+cutter_scene_autosave.json
+cutter_app_config.json
