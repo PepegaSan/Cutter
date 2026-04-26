@@ -17,24 +17,20 @@ UI: dict[str, dict[str, str]] = {
         "ffmpeg_codec": "FFmpeg codec",
         "safe_out": "Do not overwrite output (on clash: _2, _3, …)",
         "scenes_title": "Scenes (start / end)",
-        "scenes_hint": (
-            "VLC-style times. “Slot” column: enter list position (1…n) and Enter to move the row. "
-            "“Partial cut”: checkboxes on the left; only checked scenes export. "
-            "In/Out apply to the active row (status line)."
-        ),
         "hdr_slot": "Slot",
         "hdr_num": "#",
         "hdr_start": "Start",
         "hdr_end": "End",
         "chrono_chk": "Sort by start time",
-        "add_scene": "+ Scene",
+        "add_scene": "+ Scene (P)",
+        "btn_reset": "Reset",
         "partial_cut": "Partial cut",
         "all_scenes": "All scenes",
         "preview_title": "Preview (OpenCV)",
         "preview_hint": (
             "Timeline: seek. Play / Pause / Stop. "
             "In (I) / Out (O) go to the active scene (status under “Scenes”). "
-            "Keyboard I/O except in time fields."
+            "Keyboard I/O and P (add scene) except in time fields."
         ),
         "no_video": "No video",
         "play": "Play",
@@ -107,6 +103,28 @@ UI: dict[str, dict[str, str]] = {
         "mode_all": "all scenes",
         "fd_video": "Video",
         "fd_all": "All files",
+        "fd_edl": "EDL",
+        "fd_fcpxml": "FCPXML",
+        "fd_csv": "CSV",
+        "scene_import_label": "Import markers",
+        "scene_import_browse": "Browse…",
+        "import_none_found": "No scenes found in this file.",
+        "import_failed": "Import failed:\n{e}",
+        "import_replace_title": "Scene list",
+        "import_replace_body": "Replace all current scenes?\n\nYes = replace\nNo = append\nCancel = abort",
+        "timeline_converter_open": "▶ Timeline converter",
+        "timeline_converter_close": "▼ Timeline converter",
+        "convert_from": "From",
+        "convert_to": "To",
+        "convert_src": "Source file",
+        "convert_dst": "Output file",
+        "convert_browse_src": "Browse source…",
+        "convert_browse_dst": "Browse output…",
+        "convert_run": "Convert",
+        "convert_ok": "Wrote: {path}",
+        "convert_fail": "Conversion failed:\n{e}",
+        "convert_paths_required": "Please choose both a source file and an output path.",
+        "convert_same_format": "“From” and “To” must be different formats.",
         "ph_pos": "1…n",
         "ph_start": "00:00:00",
         "ph_end": "00:00:05",
@@ -123,24 +141,20 @@ UI: dict[str, dict[str, str]] = {
         "ffmpeg_codec": "FFmpeg-Codec",
         "safe_out": "Ausgabe nicht überschreiben (bei Kollision: _2, _3, …)",
         "scenes_title": "Szenen (Start / Ende)",
-        "scenes_hint": (
-            "VLC-Zeitformat. Spalte „Platz“: gewünschte Listenposition (1…n) eintragen und Enter — "
-            "diese Zeile rutscht dorthin. „Teilschnitt“: nur angehakte Szenen exportieren. "
-            "In/Out: aktive Zeile (Statuszeile)."
-        ),
         "hdr_slot": "Platz",
         "hdr_num": "#",
         "hdr_start": "Start",
         "hdr_end": "Ende",
         "chrono_chk": "Nach Startzeit sortieren",
-        "add_scene": "+ Szene",
+        "add_scene": "+ Szene (P)",
+        "btn_reset": "Zurücksetzen",
         "partial_cut": "Teilschnitt",
         "all_scenes": "Alle Szenen",
         "preview_title": "Vorschau (OpenCV)",
         "preview_hint": (
             "Zeitleiste: Springen. Play / Pause / Stop. "
             "In (I) / Out (O) landen in der aktiven Szene (Statuszeile unter „Szenen“). "
-            "Tastatur I/O außerhalb der Zeitfelder."
+            "Tastatur I/O und P (Szene) außerhalb der Zeitfelder."
         ),
         "no_video": "Kein Video",
         "play": "Play",
@@ -213,6 +227,28 @@ UI: dict[str, dict[str, str]] = {
         "mode_all": "alle Szenen",
         "fd_video": "Video",
         "fd_all": "Alle Dateien",
+        "fd_edl": "EDL",
+        "fd_fcpxml": "FCPXML",
+        "fd_csv": "CSV",
+        "scene_import_label": "Marker importieren",
+        "scene_import_browse": "Durchsuchen…",
+        "import_none_found": "Keine Szenen in dieser Datei gefunden.",
+        "import_failed": "Import fehlgeschlagen:\n{e}",
+        "import_replace_title": "Szenenliste",
+        "import_replace_body": "Alle aktuellen Szenen ersetzen?\n\nJa = ersetzen\nNein = anhängen\nAbbrechen = abbrechen",
+        "timeline_converter_open": "▶ Timeline-Konverter",
+        "timeline_converter_close": "▼ Timeline-Konverter",
+        "convert_from": "Von",
+        "convert_to": "Nach",
+        "convert_src": "Quelldatei",
+        "convert_dst": "Zieldatei",
+        "convert_browse_src": "Quelle…",
+        "convert_browse_dst": "Ziel…",
+        "convert_run": "Konvertieren",
+        "convert_ok": "Geschrieben: {path}",
+        "convert_fail": "Konvertierung fehlgeschlagen:\n{e}",
+        "convert_paths_required": "Bitte Quell- und Zieldatei wählen.",
+        "convert_same_format": "„Von“ und „Nach“ müssen unterschiedliche Formate sein.",
         "ph_pos": "1…n",
         "ph_start": "00:00:00",
         "ph_end": "00:00:05",

@@ -216,6 +216,15 @@ class VideoCutterApp(ctk.CTk):
         self._restoring_autosave: bool = False
         self._autosave_after_id: str | None = None
 
+        self._var_auto_remove_exported = ctk.BooleanVar(value=False)
+        self._var_import_format = ctk.StringVar(value="EDL")
+        self._var_convert_from = ctk.StringVar(value="EDL")
+        self._var_convert_to = ctk.StringVar(value="FCPXML")
+        self._convert_src_var = ctk.StringVar(value="")
+        self._convert_dst_var = ctk.StringVar(value="")
+        self._pending_remove_indices: list[int] = []
+        self._convert_expanded: bool = False
+
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(1, weight=1)
 
@@ -274,6 +283,14 @@ class VideoCutterApp(ctk.CTk):
             "scene_select_mode": self._scene_select_mode,
             "picks": picks,
         }
+
+    def _clear_scene_autosave_file(self) -> None:
+        """Delete scene autosave JSON if present."""
+        try:
+            if SCENE_AUTOSAVE_PATH.is_file():
+                SCENE_AUTOSAVE_PATH.unlink()
+        except OSError:
+            pass
 
     def _write_scene_autosave_sync(self) -> None:
         if getattr(self, "_restoring_autosave", False):
@@ -555,17 +572,6 @@ class VideoCutterApp(ctk.CTk):
         )
         self._lbl_time_title.grid(row=0, column=0, columnspan=4, sticky="w", padx=10, pady=(8, 4))
 
-        self._lbl_time_hint = ctk.CTkLabel(
-            self._card_time,
-            text=self._tr("scenes_hint"),
-            font=FONT_HINT,
-            fg_color="transparent",
-            justify="left",
-            anchor="w",
-            wraplength=820,
-        )
-        self._lbl_time_hint.grid(row=1, column=0, columnspan=4, sticky="ew", padx=10, pady=(0, 4))
-
         self._lbl_scene_status = ctk.CTkLabel(
             self._card_time,
             text="",
@@ -574,7 +580,104 @@ class VideoCutterApp(ctk.CTk):
             anchor="w",
             justify="left",
         )
-        self._lbl_scene_status.grid(row=2, column=0, columnspan=4, sticky="ew", padx=10, pady=(0, 6))
+        self._lbl_scene_status.grid(row=1, column=0, columnspan=4, sticky="ew", padx=10, pady=(0, 6))
+
+        self._convert_shell = ctk.CTkFrame(self._card_time, fg_color="transparent")
+        self._convert_shell.grid(row=2, column=0, columnspan=4, sticky="ew", padx=10, pady=(0, 4))
+        self._convert_header = ctk.CTkFrame(self._convert_shell, fg_color="transparent")
+        self._convert_header.pack(fill="x")
+        self._btn_convert_toggle = ctk.CTkButton(
+            self._convert_header,
+            text=self._tr("timeline_converter_open"),
+            command=self._toggle_convert_panel,
+            **self._button_kw("ghost"),
+        )
+        self._btn_convert_toggle.pack(side="left", anchor="w")
+        self._chk_scene_autoremove = ctk.CTkCheckBox(
+            self._convert_header,
+            text="",
+            variable=self._var_auto_remove_exported,
+            width=28,
+            checkbox_width=20,
+            checkbox_height=20,
+            font=FONT_UI_SM,
+            fg_color=p["panel"],
+            border_color=p["border"],
+            hover_color=p["border"],
+            text_color=p["muted"],
+            checkmark_color=p["cyan"],
+        )
+        self._chk_scene_autoremove.pack(side="left", padx=(10, 0), anchor="w")
+        self._convert_inner = ctk.CTkFrame(self._convert_shell, fg_color=p["panel"], corner_radius=8)
+        cr = self._convert_inner
+        _pi = self._pal
+        self._scene_import_row = ctk.CTkFrame(cr, fg_color="transparent")
+        self._scene_import_row.pack(fill="x", padx=8, pady=(8, 6))
+        self._scene_import_row.grid_columnconfigure(3, weight=1)
+        self._lbl_scene_import = ctk.CTkLabel(
+            self._scene_import_row,
+            text=self._tr("scene_import_label"),
+            font=FONT_UI_SM,
+            fg_color="transparent",
+        )
+        self._lbl_scene_import.grid(row=0, column=0, padx=(0, 6), sticky="w")
+        self._opt_scene_import_fmt = ctk.CTkOptionMenu(
+            self._scene_import_row,
+            values=["EDL", "FCPXML"],
+            variable=self._var_import_format,
+            width=110,
+            font=FONT_UI_SM,
+        )
+        self._opt_scene_import_fmt.grid(row=0, column=1, padx=4, sticky="w")
+        self._btn_scene_import_browse = ctk.CTkButton(
+            self._scene_import_row,
+            text=self._tr("scene_import_browse"),
+            width=120,
+            command=self._browse_scene_import,
+            **self._button_kw("ghost"),
+        )
+        self._btn_scene_import_browse.grid(row=0, column=2, padx=4, sticky="w")
+
+        sep_cv = ctk.CTkFrame(cr, height=1, fg_color=_pi["border"])
+        sep_cv.pack(fill="x", padx=12, pady=(0, 4))
+        rfmt = ctk.CTkFrame(cr, fg_color="transparent")
+        rfmt.pack(fill="x", padx=8, pady=(4, 4))
+        self._lbl_conv_from = ctk.CTkLabel(rfmt, text=self._tr("convert_from"), font=FONT_UI_SM, fg_color="transparent")
+        self._lbl_conv_from.pack(side="left")
+        self._opt_convert_from = ctk.CTkOptionMenu(
+            rfmt, values=["EDL", "FCPXML", "CSV"], variable=self._var_convert_from, width=100, font=FONT_UI_SM
+        )
+        self._opt_convert_from.pack(side="left", padx=8)
+        self._lbl_conv_to = ctk.CTkLabel(rfmt, text=self._tr("convert_to"), font=FONT_UI_SM, fg_color="transparent")
+        self._lbl_conv_to.pack(side="left", padx=(16, 0))
+        self._opt_convert_to = ctk.CTkOptionMenu(
+            rfmt, values=["EDL", "FCPXML", "CSV"], variable=self._var_convert_to, width=100, font=FONT_UI_SM
+        )
+        self._opt_convert_to.pack(side="left", padx=8)
+        rsrc = ctk.CTkFrame(cr, fg_color="transparent")
+        rsrc.pack(fill="x", padx=8, pady=2)
+        self._lbl_conv_src = ctk.CTkLabel(rsrc, text=self._tr("convert_src"), font=FONT_UI_SM, fg_color="transparent")
+        self._lbl_conv_src.pack(side="left", padx=(0, 6))
+        self._ent_conv_src = ctk.CTkEntry(rsrc, textvariable=self._convert_src_var, font=FONT_UI_SM)
+        self._ent_conv_src.pack(side="left", fill="x", expand=True, padx=(0, 8))
+        self._btn_conv_browse_src = ctk.CTkButton(
+            rsrc, text=self._tr("convert_browse_src"), width=130, command=self._browse_convert_src, **self._button_kw("ghost")
+        )
+        self._btn_conv_browse_src.pack(side="right")
+        rdst = ctk.CTkFrame(cr, fg_color="transparent")
+        rdst.pack(fill="x", padx=8, pady=2)
+        self._lbl_conv_dst = ctk.CTkLabel(rdst, text=self._tr("convert_dst"), font=FONT_UI_SM, fg_color="transparent")
+        self._lbl_conv_dst.pack(side="left", padx=(0, 6))
+        self._ent_conv_dst = ctk.CTkEntry(rdst, textvariable=self._convert_dst_var, font=FONT_UI_SM)
+        self._ent_conv_dst.pack(side="left", fill="x", expand=True, padx=(0, 8))
+        self._btn_conv_browse_dst = ctk.CTkButton(
+            rdst, text=self._tr("convert_browse_dst"), width=130, command=self._browse_convert_dst, **self._button_kw("ghost")
+        )
+        self._btn_conv_browse_dst.pack(side="right")
+        self._btn_convert_run = ctk.CTkButton(
+            cr, text=self._tr("convert_run"), width=140, command=self._run_format_convert, **self._button_kw("primary_emphasis")
+        )
+        self._btn_convert_run.pack(anchor="w", padx=8, pady=(4, 10))
 
         self._card_time_hdr = ctk.CTkFrame(self._card_time, fg_color=p["panel_elev"])
         self._card_time_hdr.grid(row=3, column=0, columnspan=4, sticky="ew", padx=10, pady=(2, 0))
@@ -767,6 +870,14 @@ class VideoCutterApp(ctk.CTk):
 
         self._bar_actions = ctk.CTkFrame(self._bar, fg_color="transparent")
         self._bar_actions.pack(side="right", padx=8, pady=4)
+        self._btn_reset = ctk.CTkButton(
+            self._bar_actions,
+            text=self._tr("btn_reset"),
+            width=100,
+            command=self._reset_project,
+            **self._button_kw("ghost"),
+        )
+        self._btn_reset.pack(side="left", padx=4)
         self._btn_ffmpeg = ctk.CTkButton(
             self._bar_actions,
             text=self._tr("btn_ffmpeg"),
@@ -830,10 +941,18 @@ class VideoCutterApp(ctk.CTk):
                     return False
             except Exception:
                 pass
+        cur: tk.Misc | None = w
+        while cur is not None:
+            if isinstance(cur, (ctk.CTkEntry, ctk.CTkTextbox)):
+                return False
+            try:
+                cur = cur.master  # type: ignore[assignment]
+            except Exception:
+                break
         return True
 
     def _install_io_shortcuts(self) -> None:
-        for seq in ("<KeyPress-i>", "<KeyPress-I>", "<KeyPress-o>", "<KeyPress-O>"):
+        for seq in ("<KeyPress-i>", "<KeyPress-I>", "<KeyPress-o>", "<KeyPress-O>", "<KeyPress-p>", "<KeyPress-P>"):
             self.bind_all(seq, self._on_global_io_key)
 
     def _on_global_io_key(self, event: Any) -> str | None:
@@ -845,6 +964,9 @@ class VideoCutterApp(ctk.CTk):
             return "break"
         if sym == "o":
             self._mark_out()
+            return "break"
+        if sym == "p":
+            self._add_scene_row_clicked()
             return "break"
         return None
 
@@ -1408,6 +1530,38 @@ class VideoCutterApp(ctk.CTk):
         self._apply_palette()
         self._schedule_autosave_scenes()
 
+    def _reset_project(self) -> None:
+        """Video entfernen, alle Szenen löschen, eine leere Standardzeile, UI wie frischer Start."""
+        self.player_pause()
+        had_saveable_state = self.input_file is not None
+        if self._autosave_after_id is not None:
+            try:
+                self.after_cancel(self._autosave_after_id)
+            except Exception:
+                pass
+            self._autosave_after_id = None
+        self.input_file = None
+        self.output_file = None
+        self._lbl_file.configure(text=self._tr("no_file"))
+        self._release_cap()
+        self._reset_preview_to_empty()
+        self._lbl_player_time.configure(text="00:00:00.000 / 00:00:00.000")
+        self._slider_suppress = True
+        self._time_slider.configure(from_=0, to=1, number_of_steps=1000)
+        self._time_slider.set(0)
+        self._slider_suppress = False
+        self._player_duration_sec = 1.0
+        self._player_pos_sec = 0.0
+        if self._scene_select_mode:
+            self._toggle_scene_select_mode()
+        self._var_chrono_sort.set(True)
+        self._rebuild_scene_rows_from_pairs([("", "")], None)
+        self._set_active_scene(0)
+        self._set_status(self._tr("status_ready"), self._pal["muted"])
+        if had_saveable_state:
+            self._clear_scene_autosave_file()
+        self._schedule_autosave_scenes()
+
     def _add_scene_row_clicked(self) -> None:
         self._append_scene_row("", "")
         self._renumber_scene_labels()
@@ -1484,7 +1638,6 @@ class VideoCutterApp(ctk.CTk):
         self._lbl_codec.configure(text=self._tr("ffmpeg_codec"))
         self._chk_safe_output.configure(text=self._tr("safe_out"))
         self._lbl_time_title.configure(text=self._tr("scenes_title"))
-        self._lbl_time_hint.configure(text=self._tr("scenes_hint"))
         self._lbl_hdr_slot.configure(text=self._tr("hdr_slot"))
         self._lbl_hdr_num.configure(text=self._tr("hdr_num"))
         self._lbl_hdr_start.configure(text=self._tr("hdr_start"))
@@ -1503,8 +1656,23 @@ class VideoCutterApp(ctk.CTk):
         self._btn_stop.configure(text=self._tr("stop"))
         self._btn_mark_in.configure(text=self._tr("mark_in"))
         self._btn_mark_out.configure(text=self._tr("mark_out"))
+        self._btn_reset.configure(text=self._tr("btn_reset"))
         self._btn_ffmpeg.configure(text=self._tr("btn_ffmpeg"))
         self._btn_davinci.configure(text=self._tr("btn_davinci"))
+        self._lbl_scene_import.configure(text=self._tr("scene_import_label"))
+        self._btn_scene_import_browse.configure(text=self._tr("scene_import_browse"))
+        self._lbl_conv_from.configure(text=self._tr("convert_from"))
+        self._lbl_conv_to.configure(text=self._tr("convert_to"))
+        self._lbl_conv_src.configure(text=self._tr("convert_src"))
+        self._lbl_conv_dst.configure(text=self._tr("convert_dst"))
+        self._btn_conv_browse_src.configure(text=self._tr("convert_browse_src"))
+        self._btn_conv_browse_dst.configure(text=self._tr("convert_browse_dst"))
+        self._btn_convert_run.configure(text=self._tr("convert_run"))
+        self._btn_convert_toggle.configure(
+            text=self._tr("timeline_converter_close")
+            if self._convert_expanded
+            else self._tr("timeline_converter_open")
+        )
         for row in self._scene_rows:
             row["pos"].configure(placeholder_text=self._tr("ph_pos"))
             row["start"].configure(placeholder_text=self._tr("ph_start"))
@@ -1554,13 +1722,11 @@ class VideoCutterApp(ctk.CTk):
         )
 
         self._lbl_time_title.configure(text_color=p["text"])
-        self._lbl_time_hint.configure(text_color=p["muted"])
         for lbl in (self._lbl_hdr_slot, self._lbl_hdr_num, self._lbl_hdr_start, self._lbl_hdr_end):
             lbl.configure(text_color=p["text"])
         for w in self._card_time.winfo_children():
             if isinstance(w, ctk.CTkLabel) and w not in (
                 self._lbl_time_title,
-                self._lbl_time_hint,
                 self._lbl_scene_status,
             ):
                 w.configure(text_color=p["text"])
@@ -1597,6 +1763,78 @@ class VideoCutterApp(ctk.CTk):
                 text_color=p["muted"],
                 checkmark_color=p["cyan"],
             )
+        if hasattr(self, "_chk_scene_autoremove"):
+            self._chk_scene_autoremove.configure(
+                fg_color=p["panel"],
+                border_color=p["border"],
+                hover_color=p["border"],
+                text_color=p["muted"],
+                checkmark_color=p["cyan"],
+            )
+        if hasattr(self, "_btn_scene_import_browse"):
+            self._btn_scene_import_browse.configure(**self._button_kw("ghost"))
+        if hasattr(self, "_opt_scene_import_fmt"):
+            self._opt_scene_import_fmt.configure(
+                fg_color=p["panel"],
+                button_color=p["panel_elev"],
+                button_hover_color=p["border"],
+                dropdown_fg_color=p["panel_elev"],
+                dropdown_hover_color=p["border"],
+                text_color=p["text"],
+                dropdown_text_color=p["text"],
+            )
+        if hasattr(self, "_lbl_scene_import"):
+            self._lbl_scene_import.configure(text_color=p["text"])
+        if hasattr(self, "_btn_convert_toggle"):
+            self._btn_convert_toggle.configure(**self._button_kw("ghost"))
+        if hasattr(self, "_convert_inner"):
+            self._convert_inner.configure(fg_color=p["panel"])
+        if hasattr(self, "_opt_convert_from"):
+            self._opt_convert_from.configure(
+                fg_color=p["panel"],
+                button_color=p["panel_elev"],
+                button_hover_color=p["border"],
+                dropdown_fg_color=p["panel_elev"],
+                dropdown_hover_color=p["border"],
+                text_color=p["text"],
+                dropdown_text_color=p["text"],
+            )
+        if hasattr(self, "_opt_convert_to"):
+            self._opt_convert_to.configure(
+                fg_color=p["panel"],
+                button_color=p["panel_elev"],
+                button_hover_color=p["border"],
+                dropdown_fg_color=p["panel_elev"],
+                dropdown_hover_color=p["border"],
+                text_color=p["text"],
+                dropdown_text_color=p["text"],
+            )
+        if hasattr(self, "_lbl_conv_from"):
+            self._lbl_conv_from.configure(text_color=p["text"])
+        if hasattr(self, "_lbl_conv_to"):
+            self._lbl_conv_to.configure(text_color=p["text"])
+        if hasattr(self, "_lbl_conv_src"):
+            self._lbl_conv_src.configure(text_color=p["text"])
+        if hasattr(self, "_lbl_conv_dst"):
+            self._lbl_conv_dst.configure(text_color=p["text"])
+        if hasattr(self, "_ent_conv_src"):
+            self._ent_conv_src.configure(
+                fg_color=p["panel"],
+                border_color=p["border"],
+                text_color=p["text"],
+            )
+        if hasattr(self, "_ent_conv_dst"):
+            self._ent_conv_dst.configure(
+                fg_color=p["panel"],
+                border_color=p["border"],
+                text_color=p["text"],
+            )
+        if hasattr(self, "_btn_conv_browse_src"):
+            self._btn_conv_browse_src.configure(**self._button_kw("ghost"))
+        if hasattr(self, "_btn_conv_browse_dst"):
+            self._btn_conv_browse_dst.configure(**self._button_kw("ghost"))
+        if hasattr(self, "_btn_convert_run"):
+            self._btn_convert_run.configure(**self._button_kw("primary_emphasis"))
         if hasattr(self, "_btn_scene_pick"):
             self._btn_scene_pick.configure(**self._button_kw("ghost"))
         if hasattr(self, "_btn_add_scene"):
@@ -1628,6 +1866,7 @@ class VideoCutterApp(ctk.CTk):
             text_color=p["text"],
         )
         self._btn_settings.configure(**self._button_kw("ghost"))
+        self._btn_reset.configure(**self._button_kw("ghost"))
         self._btn_ffmpeg.configure(**self._button_kw("primary_emphasis"))
         self._btn_davinci.configure(**self._button_kw("gold_soft"))
 
@@ -1803,6 +2042,144 @@ class VideoCutterApp(ctk.CTk):
         )
         win.protocol("WM_DELETE_WINDOW", on_close)
 
+    def _export_row_indices(self) -> list[int]:
+        if self._scene_select_mode:
+            return [i for i, r in enumerate(self._scene_rows) if r["pick_var"].get()]
+        return list(range(len(self._scene_rows)))
+
+    def _import_fps_for_edl(self) -> float:
+        return max(float(getattr(self, "_player_fps", 25.0) or 25.0), 1.0)
+
+    def _toggle_convert_panel(self) -> None:
+        self._convert_expanded = not self._convert_expanded
+        if self._convert_expanded:
+            self._btn_convert_toggle.configure(text=self._tr("timeline_converter_close"))
+            self._convert_inner.pack(fill="x", padx=0, pady=(6, 0))
+        else:
+            self._btn_convert_toggle.configure(text=self._tr("timeline_converter_open"))
+            self._convert_inner.pack_forget()
+
+    def _browse_scene_import(self) -> None:
+        fmt = self._var_import_format.get().strip().upper()
+        if fmt == "FCPXML":
+            fts = [(self._tr("fd_fcpxml"), "*.fcpxml *.xml"), (self._tr("fd_all"), "*.*")]
+        else:
+            fts = [(self._tr("fd_edl"), "*.edl *.txt"), (self._tr("fd_all"), "*.*")]
+        fp = filedialog.askopenfilename(filetypes=fts)
+        if not fp:
+            return
+        self._import_scene_file(Path(fp))
+
+    def _import_scene_file(self, path: Path) -> None:
+        from scene_formats import load_scenes
+
+        fmt = self._var_import_format.get().strip().upper()
+        try:
+            spans = load_scenes(path, fmt, self._import_fps_for_edl())
+        except Exception as e:
+            messagebox.showerror(self._tr("dlg_error"), self._tr("import_failed", e=e))
+            return
+        if not spans:
+            messagebox.showwarning(self._tr("import_replace_title"), self._tr("import_none_found"))
+            return
+        choice = messagebox.askyesnocancel(
+            self._tr("import_replace_title"),
+            self._tr("import_replace_body"),
+        )
+        if choice is None:
+            return
+        self._apply_scene_spans(spans, replace=bool(choice))
+
+    def _apply_scene_spans(self, spans: list[Any], *, replace: bool) -> None:
+        pairs = [(seconds_to_timecode(s.start_sec), seconds_to_timecode(s.end_sec)) for s in spans]
+        if replace:
+            picks = [True] * len(pairs) if self._scene_select_mode else None
+            self._rebuild_scene_rows_from_pairs(pairs, picks)
+            self._set_active_scene(0)
+        else:
+            for s, e in pairs:
+                self._append_scene_row(s, e, pick=True if self._scene_select_mode else False)
+            self._renumber_scene_labels()
+            self._sync_scene_row_highlights()
+            self._apply_palette()
+        self._schedule_autosave_scenes()
+
+    def _browse_convert_src(self) -> None:
+        fmt = self._var_convert_from.get().strip().upper()
+        if fmt == "FCPXML":
+            fts = [(self._tr("fd_fcpxml"), "*.fcpxml *.xml"), (self._tr("fd_all"), "*.*")]
+        elif fmt == "CSV":
+            fts = [(self._tr("fd_csv"), "*.csv *.tsv"), (self._tr("fd_all"), "*.*")]
+        else:
+            fts = [(self._tr("fd_edl"), "*.edl *.txt"), (self._tr("fd_all"), "*.*")]
+        fp = filedialog.askopenfilename(filetypes=fts)
+        if fp:
+            self._convert_src_var.set(fp)
+
+    def _browse_convert_dst(self) -> None:
+        fmt = self._var_convert_to.get().strip().upper()
+        if fmt == "FCPXML":
+            fts = [(self._tr("fd_fcpxml"), "*.fcpxml"), (self._tr("fd_all"), "*.*")]
+        elif fmt == "CSV":
+            fts = [(self._tr("fd_csv"), "*.csv"), (self._tr("fd_all"), "*.*")]
+        else:
+            fts = [(self._tr("fd_edl"), "*.edl"), (self._tr("fd_all"), "*.*")]
+        fp = filedialog.asksaveasfilename(filetypes=fts, defaultextension=f".{fmt.lower()}")
+        if fp:
+            self._convert_dst_var.set(fp)
+
+    def _run_format_convert(self) -> None:
+        from scene_formats import convert_file
+
+        src = Path(self._convert_src_var.get().strip())
+        dst = Path(self._convert_dst_var.get().strip())
+        if not str(src) or not str(dst):
+            messagebox.showwarning(self._tr("dlg_error"), self._tr("convert_paths_required"))
+            return
+        if self._var_convert_from.get().strip().upper() == self._var_convert_to.get().strip().upper():
+            messagebox.showwarning(self._tr("dlg_error"), self._tr("convert_same_format"))
+            return
+        clip = self.input_file.name if self.input_file else "clip.mp4"
+        try:
+            convert_file(
+                src,
+                dst,
+                self._var_convert_from.get().strip().upper(),
+                self._var_convert_to.get().strip().upper(),
+                self._import_fps_for_edl(),
+                clip_name=clip,
+            )
+        except Exception as e:
+            messagebox.showerror(self._tr("dlg_error"), self._tr("convert_fail", e=e))
+            return
+        messagebox.showinfo(self._tr("import_replace_title"), self._tr("convert_ok", path=str(dst)))
+
+    def _remove_exported_scenes_after_success(self) -> None:
+        if not self._var_auto_remove_exported.get():
+            return
+        export_set = set(self._pending_remove_indices)
+        if not export_set:
+            return
+        n = len(self._scene_rows)
+        keep = [i for i in range(n) if i not in export_set]
+        if len(keep) == n:
+            return
+        if not keep:
+            if self._scene_select_mode:
+                self._rebuild_scene_rows_from_pairs([("", "")], [False])
+            else:
+                self._rebuild_scene_rows_from_pairs([("", "")], None)
+            self._set_active_scene(0)
+            self._schedule_autosave_scenes()
+            return
+        pairs = [(self._scene_rows[i]["start"].get(), self._scene_rows[i]["end"].get()) for i in keep]
+        picks = (
+            [bool(self._scene_rows[i]["pick_var"].get()) for i in keep] if self._scene_select_mode else None
+        )
+        self._rebuild_scene_rows_from_pairs(pairs, picks)
+        self._set_active_scene(0)
+        self._schedule_autosave_scenes()
+
     def start_cutting_thread(self) -> None:
         if not self.input_file:
             messagebox.showerror(self._tr("dlg_error"), self._tr("err_no_video"))
@@ -1812,8 +2189,10 @@ class VideoCutterApp(ctk.CTk):
         except ValueError as e:
             messagebox.showerror(self._tr("dlg_scenes"), str(e))
             return
+        self._pending_remove_indices = self._export_row_indices()
         label = self._codec_var.get() or ""
         self._set_status(self._tr("status_ffmpeg_working", label=label), self._pal.get("gold", "#c9a227"))
+        self._btn_reset.configure(state="disabled")
         self._btn_ffmpeg.configure(state="disabled")
         self._btn_davinci.configure(state="disabled")
         out_path = self._unique_ffmpeg_output_path()
@@ -1831,7 +2210,9 @@ class VideoCutterApp(ctk.CTk):
         except ValueError as e:
             messagebox.showerror(self._tr("dlg_scenes"), str(e))
             return
+        self._pending_remove_indices = self._export_row_indices()
         self._set_status(self._tr("status_davinci_working"), self._pal.get("gold", "#c9a227"))
+        self._btn_reset.configure(state="disabled")
         self._btn_ffmpeg.configure(state="disabled")
         self._btn_davinci.configure(state="disabled")
         assert self.input_file is not None
@@ -1854,6 +2235,7 @@ class VideoCutterApp(ctk.CTk):
             self.after(0, fn)
 
         def enable_btns() -> None:
+            self._btn_reset.configure(state="normal")
             self._btn_ffmpeg.configure(state="normal")
             self._btn_davinci.configure(state="normal")
 
@@ -1972,6 +2354,7 @@ class VideoCutterApp(ctk.CTk):
                     self._pal.get("cyan", "#00c8ff"),
                 )
             )
+            ui(self._remove_exported_scenes_after_success)
         except ResolveError as e:
             ui(lambda: self._set_status(tr(lg, "status_davinci_err"), self._pal["stop"]))
             ui(lambda msg=str(e): messagebox.showerror(tr(lg, "dlg_resolve"), msg))
@@ -2077,6 +2460,7 @@ class VideoCutterApp(ctk.CTk):
                     self._pal.get("cyan", "#00c8ff"),
                 )
             )
+            ui(self._remove_exported_scenes_after_success)
         except subprocess.CalledProcessError as e:
             err = ""
             if e.stderr:
@@ -2087,6 +2471,7 @@ class VideoCutterApp(ctk.CTk):
         finally:
 
             def _enable_render_buttons() -> None:
+                self._btn_reset.configure(state="normal")
                 self._btn_ffmpeg.configure(state="normal")
                 self._btn_davinci.configure(state="normal")
 

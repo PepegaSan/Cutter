@@ -26,6 +26,7 @@ _hiddenimports = [
     "cutter_i18n",
     "theme_palette",
     "davinci_api",
+    "scene_formats",
 ]
 
 _d, _b, _h = collect_all("customtkinter")
