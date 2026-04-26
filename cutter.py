@@ -595,11 +595,9 @@ class VideoCutterApp(ctk.CTk):
         self._btn_convert_toggle.pack(side="left", anchor="w")
         self._chk_scene_autoremove = ctk.CTkCheckBox(
             self._convert_header,
-            text="",
+            text=self._tr("scene_autoremove"),
             variable=self._var_auto_remove_exported,
-            width=28,
-            checkbox_width=20,
-            checkbox_height=20,
+            width=520,
             font=FONT_UI_SM,
             fg_color=p["panel"],
             border_color=p["border"],
@@ -607,7 +605,7 @@ class VideoCutterApp(ctk.CTk):
             text_color=p["muted"],
             checkmark_color=p["cyan"],
         )
-        self._chk_scene_autoremove.pack(side="left", padx=(10, 0), anchor="w")
+        self._chk_scene_autoremove.pack(side="left", padx=(10, 0), anchor="w", fill="x", expand=True)
         self._convert_inner = ctk.CTkFrame(self._convert_shell, fg_color=p["panel"], corner_radius=8)
         cr = self._convert_inner
         _pi = self._pal
@@ -1661,6 +1659,7 @@ class VideoCutterApp(ctk.CTk):
         self._btn_davinci.configure(text=self._tr("btn_davinci"))
         self._lbl_scene_import.configure(text=self._tr("scene_import_label"))
         self._btn_scene_import_browse.configure(text=self._tr("scene_import_browse"))
+        self._chk_scene_autoremove.configure(text=self._tr("scene_autoremove"))
         self._lbl_conv_from.configure(text=self._tr("convert_from"))
         self._lbl_conv_to.configure(text=self._tr("convert_to"))
         self._lbl_conv_src.configure(text=self._tr("convert_src"))

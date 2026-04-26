@@ -10,7 +10,7 @@ Desktop GUI to trim videos with **FFmpeg** (local encode; **`ffmpeg` must be on 
 - **FFmpeg**: NVENC or CPU H.264/HEVC from a dropdown; multi-scene builds use `filter_complex` + `concat`. Optional **“do not overwrite”** adds `_2`, `_3`, … before the extension if the output file already exists.
 - **DaVinci Resolve Studio** (Windows only): imports the clip via scripting, appends trimmed segments to a timeline, and starts a **Deliver** render using your preset name from settings. **Free DaVinci Resolve is not supported** for this integration (media import / API usage).
 - **Autosave** of scene rows (and related options) for the last loaded file path (`cutter_scene_autosave.json` next to the app). **Reset** clears that file when a video was loaded, so the next launch does not restore a session you explicitly cleared; closing the app still writes autosave whenever a file is loaded and there is something to persist.
-- **Timeline converter** (collapsible): **import markers** (**EDL** / **FCPXML**, Browse) and **format conversion** (EDL ↔ CSV ↔ FCPXML) in one panel. A compact **checkbox** next to the panel title toggles **auto-remove exported scenes** after a successful **FFmpeg** or **DaVinci** run (no long label; the behavior is the same as before).
+- **Timeline converter** (collapsible): **import markers** (**EDL** / **FCPXML**, Browse) and **format conversion** (EDL ↔ CSV ↔ FCPXML) in one panel. Next to the panel title, a **checkbox** (with label) toggles **removing exported scenes** after a successful **FFmpeg** or **DaVinci** run.
 
 ## Requirements
 
