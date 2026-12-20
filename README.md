@@ -37,4 +37,4 @@ Desktop GUI to trim videos with **FFmpeg** (local encode; **`ffmpeg` must be on 
 
 ## License
 
-This project is released under the **MIT License** — see `LICENSE`, unless you explicitly choose another license for your fork.
+This project is licensed under [MIT + NO CLAUDE (MITNC-1.0)](LICENSE).
